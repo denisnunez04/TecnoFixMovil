@@ -11,6 +11,5 @@ package modelo;
 public enum Estado {
     RECIBIDO,
     EN_DIAGNOSTICO,
-    lISTO_ENTREGA
-    
+    LISTO_ENTREGA
 }
