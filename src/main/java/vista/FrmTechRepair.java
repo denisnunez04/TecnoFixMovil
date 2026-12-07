@@ -1,10 +1,175 @@
 package vista;
 
+import java.util.ArrayList;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+import modelo.EquipoReparacion;
+import modelo.Smartphone;
+import modelo.Laptop;
+import modelo.ConsolaVideojuegos;
+import modelo.Estado;
+import modelo.Urgencia;
+import servicio.GestorTaller;
+
 public class FrmTechRepair extends javax.swing.JFrame {
+
+    private GestorTaller gestor;
+    private DefaultTableModel modeloTabla;
 
     public FrmTechRepair() {
         initComponents();
+        gestor = new GestorTaller();
+        modeloTabla = (DefaultTableModel) tblOrdenes.getModel();
+        habilitarControles();
+        actualizarTabla();
+        btnComprobante.setEnabled(false);
+        btnComprobante.setToolTipText("Disponible en el siguiente avance");
     }
+
+    private void habilitarControles() {
+        String tipo = cmbTipoEquipo.getSelectedItem().toString();
+        cmbSistemaOperativo.setEnabled(tipo.equals("Smartphone"));
+        chkCambioPantalla.setEnabled(tipo.equals("Smartphone"));
+        chkEsGamer.setEnabled(tipo.equals("Laptop"));
+        chkRepuestoImportado.setEnabled(tipo.equals("Laptop"));
+        spnCantidadControles.setEnabled(tipo.equals("Consola de Videojuegos"));
+    }
+
+    private Urgencia obtenerUrgencia() {
+        if (rbPrioritario.isSelected()) {
+            return Urgencia.PRIORITARIO;
+        } else if (rbGarantia.isSelected()) {
+            return Urgencia.GARANTIA;
+        } else {
+            return Urgencia.NORMAL;
+        }
+    }
+
+    private EquipoReparacion crearEquipo() throws java.text.ParseException {
+        String cliente = txtNombreCliente.getText().trim();
+        String falla = txtFallaReportada.getText().trim();
+        String tipo = cmbTipoEquipo.getSelectedItem().toString();
+        Urgencia urgencia = obtenerUrgencia();
+        spnHorasManoObra.commitEdit();
+        int horas = (int) spnHorasManoObra.getValue();
+        boolean respaldo = chkRespaldoDatos.isSelected();
+        boolean limpieza = chkLimpiezaInterna.isSelected();
+
+        if (tipo.equals("Smartphone")) {
+            String sistema = cmbSistemaOperativo.getSelectedItem().toString();
+            boolean pantalla = chkCambioPantalla.isSelected();
+            return new Smartphone(cliente, falla, urgencia, horas,
+                    respaldo, limpieza, sistema, pantalla);
+        } else if (tipo.equals("Laptop")) {
+            boolean gamer = chkEsGamer.isSelected();
+            boolean repuesto = chkRepuestoImportado.isSelected();
+            return new Laptop(cliente, falla, urgencia, horas,
+                    respaldo, limpieza, gamer, repuesto);
+        } else {
+            spnCantidadControles.commitEdit();
+            int controles = (int) spnCantidadControles.getValue();
+            return new ConsolaVideojuegos(cliente, falla, urgencia, horas,
+                    respaldo, limpieza, controles);
+        }
+    }
+
+    private String formatoMoneda(double monto) {
+        return String.format("L %,.2f", monto);
+    }
+
+    private void actualizarTabla() {
+        modeloTabla.setRowCount(0);
+        String filtro = cmbFiltroEstado.getSelectedItem().toString();
+        ArrayList<EquipoReparacion> ordenes;
+
+        if (filtro.equals("TODOS")) {
+            ordenes = gestor.getOrdenes();
+        } else {
+            ordenes = gestor.filtrarPorEstado(Estado.valueOf(filtro));
+        }
+
+        for (EquipoReparacion equipo : ordenes) {
+            Object[] fila = {
+                equipo.getCodigoOrden(),
+                equipo.getNombreCliente(),
+                equipo.getTipoEquipo(),
+                equipo.getEspecificacionTecnica(),
+                equipo.getUrgencia(),
+                equipo.getEstado(),
+                formatoMoneda(equipo.calcularPresupuesto())
+            };
+            modeloTabla.addRow(fila);
+        }
+        lblRecaudacionTotal.setText(formatoMoneda(gestor.calcularRecaudacionTotal()));
+    }
+
+    private void limpiarCampos() {
+        txtNombreCliente.setText("");
+        txtFallaReportada.setText("");
+        cmbTipoEquipo.setSelectedIndex(0);
+        cmbSistemaOperativo.setSelectedIndex(0);
+        spnHorasManoObra.setValue(1);
+        spnCantidadControles.setValue(0);
+        chkCambioPantalla.setSelected(false);
+        chkEsGamer.setSelected(false);
+        chkRepuestoImportado.setSelected(false);
+        chkRespaldoDatos.setSelected(false);
+        chkLimpiezaInterna.setSelected(false);
+        rbNormal.setSelected(true);
+        lblPresupuestoValor.setText("L 0.00");
+        habilitarControles();
+        txtNombreCliente.requestFocusInWindow();
+    }
+
+    private void cmbTipoEquipoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbTipoEquipoActionPerformed
+        habilitarControles();
+    }//GEN-LAST:event_cmbTipoEquipoActionPerformed
+
+    private void btnRegistrarOrdenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarOrdenActionPerformed
+        try {
+            EquipoReparacion equipo = crearEquipo();
+            gestor.registrarOrden(equipo);
+            cmbFiltroEstado.setSelectedIndex(0);
+            actualizarTabla();
+            limpiarCampos();
+            lblPresupuestoValor.setText(formatoMoneda(equipo.calcularPresupuesto()));
+            JOptionPane.showMessageDialog(this,
+                    "Orden registrada: " + equipo.getCodigoOrden());
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Datos incorrectos", JOptionPane.ERROR_MESSAGE);
+        } catch (java.text.ParseException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Revise las horas (1 a 40) y controles (0 a 4).",
+                    "Datos incorrectos", JOptionPane.ERROR_MESSAGE);
+        }
+    }//GEN-LAST:event_btnRegistrarOrdenActionPerformed
+
+    private void cmbFiltroEstadoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbFiltroEstadoActionPerformed
+        actualizarTabla();
+    }//GEN-LAST:event_cmbFiltroEstadoActionPerformed
+
+    private void btnAvanzarEstadoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAvanzarEstadoActionPerformed
+        int fila = tblOrdenes.getSelectedRow();
+        if (fila == -1) {
+            JOptionPane.showMessageDialog(this, "Seleccione una orden en la tabla.");
+            return;
+        }
+        int filaModelo = tblOrdenes.convertRowIndexToModel(fila);
+        String codigo = modeloTabla.getValueAt(filaModelo, 0).toString();
+        try {
+            gestor.avanzarEstado(codigo);
+            actualizarTabla();
+            JOptionPane.showMessageDialog(this, "Estado actualizado correctamente.");
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "No se pudo avanzar", JOptionPane.WARNING_MESSAGE);
+        }
+    }//GEN-LAST:event_btnAvanzarEstadoActionPerformed
+
+    private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
+        limpiarCampos();
+    }//GEN-LAST:event_btnLimpiarActionPerformed
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -222,7 +387,7 @@ public class FrmTechRepair extends javax.swing.JFrame {
         btnAvanzarEstado.setFont(new java.awt.Font("Dialog", 1, 13));
         btnAvanzarEstado.setFocusPainted(false);
         
-        lblPresupuesto.setText("Presupuesto estimado");
+        lblPresupuesto.setText("Último presupuesto");
         lblPresupuesto.setFont(new java.awt.Font("Dialog", 0, 12));
         lblPresupuesto.setForeground(new java.awt.Color(83, 101, 121));
         lblPresupuesto.setHorizontalAlignment(4);
@@ -278,6 +443,31 @@ public class FrmTechRepair extends javax.swing.JFrame {
         lblRecaudacionTotal.setForeground(new java.awt.Color(128, 225, 228));
         lblRecaudacionTotal.setHorizontalAlignment(4);
         
+        cmbTipoEquipo.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmbTipoEquipoActionPerformed(evt);
+            }
+        });
+        btnRegistrarOrden.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnRegistrarOrdenActionPerformed(evt);
+            }
+        });
+        cmbFiltroEstado.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmbFiltroEstadoActionPerformed(evt);
+            }
+        });
+        btnAvanzarEstado.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnAvanzarEstadoActionPerformed(evt);
+            }
+        });
+        btnLimpiar.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnLimpiarActionPerformed(evt);
+            }
+        });
         javax.swing.GroupLayout pnlEncabezadoLayout = new javax.swing.GroupLayout(pnlEncabezado);
         pnlEncabezado.setLayout(pnlEncabezadoLayout);
         pnlEncabezadoLayout.setHorizontalGroup(
