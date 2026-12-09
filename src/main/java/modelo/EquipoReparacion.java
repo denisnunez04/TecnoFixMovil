@@ -70,7 +70,7 @@ public abstract class EquipoReparacion {
                 fallaReportada.trim().length() < 5) {
 
             throw new IllegalArgumentException(
-                    "La falla debe tener al menos 5 caracteres");
+                    "Debe ingresar al menos 5 caracteres");
         }
 
         this.fallaReportada = fallaReportada;
