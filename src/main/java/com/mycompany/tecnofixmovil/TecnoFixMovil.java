@@ -6,11 +6,12 @@ package com.mycompany.tecnofixmovil;
 
 /**
  *
- * @author lab.infovs
+ * @author ADMIN 2
  */
-public class TecnoFixMovil {
+import vista.FrmTechRepair;
 
+public class TecnoFixMovil {
     public static void main(String[] args) {
-        System.out.println("Hello World!");
+        FrmTechRepair.main(args);
     }
 }

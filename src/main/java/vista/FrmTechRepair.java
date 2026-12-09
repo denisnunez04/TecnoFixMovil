@@ -1,6 +1,11 @@
 package vista;
 
 import java.util.ArrayList;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.awt.Font;
+import javax.swing.JTextArea;
+import javax.swing.JScrollPane;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 import modelo.EquipoReparacion;
@@ -16,14 +21,26 @@ public class FrmTechRepair extends javax.swing.JFrame {
     private GestorTaller gestor;
     private DefaultTableModel modeloTabla;
 
+    private ArrayList<DatosComprobante> comprobantes = new ArrayList<>();
+
+    // Datos adicionales de cada orden, conservados mientras el programa está abierto.
+    private static class DatosComprobante {
+        private final String codigo;
+        private final String detalles;
+
+        public DatosComprobante(String codigo, String detalles) {
+            this.codigo = codigo;
+            this.detalles = detalles;
+        }
+    }
+
     public FrmTechRepair() {
         initComponents();
         gestor = new GestorTaller();
         modeloTabla = (DefaultTableModel) tblOrdenes.getModel();
         habilitarControles();
         actualizarTabla();
-        btnComprobante.setEnabled(false);
-        btnComprobante.setToolTipText("Disponible en el siguiente avance");
+        btnComprobante.setToolTipText("Seleccione una orden para ver su comprobante");
     }
 
     private void habilitarControles() {
@@ -128,7 +145,9 @@ public class FrmTechRepair extends javax.swing.JFrame {
     private void btnRegistrarOrdenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarOrdenActionPerformed
         try {
             EquipoReparacion equipo = crearEquipo();
+            String detalles = obtenerDetallesComprobante();
             gestor.registrarOrden(equipo);
+            comprobantes.add(new DatosComprobante(equipo.getCodigoOrden(), detalles));
             cmbFiltroEstado.setSelectedIndex(0);
             actualizarTabla();
             limpiarCampos();
@@ -170,6 +189,66 @@ public class FrmTechRepair extends javax.swing.JFrame {
     private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
         limpiarCampos();
     }//GEN-LAST:event_btnLimpiarActionPerformed
+
+    private String obtenerDetallesComprobante() {
+        String fecha = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        return "Fecha de recepción: " + fecha + "\n"
+                + "Falla reportada: " + txtFallaReportada.getText().trim() + "\n"
+                + "Horas de mano de obra: " + spnHorasManoObra.getValue() + "\n"
+                + "Respaldo de datos: " + (chkRespaldoDatos.isSelected() ? "Sí" : "No") + "\n"
+                + "Limpieza interna: " + (chkLimpiezaInterna.isSelected() ? "Sí" : "No") + "\n";
+    }
+
+    private String buscarDetallesComprobante(String codigo) {
+        for (DatosComprobante datos : comprobantes) {
+            if (datos.codigo.equals(codigo)) {
+                return datos.detalles;
+            }
+        }
+        return "Datos adicionales no disponibles.\n";
+    }
+
+    private String construirComprobante(EquipoReparacion equipo) {
+        return "TF  |  TecnoFix Móvil\n"
+                + "CENTRO DE SERVICIO TÉCNICO\n"
+                + "COMPROBANTE DE SERVICIO\n"
+                + "------------------------------------------\n"
+                + "Orden: " + equipo.getCodigoOrden() + "\n"
+                + "Cliente: " + equipo.getNombreCliente() + "\n"
+                + buscarDetallesComprobante(equipo.getCodigoOrden())
+                + "Equipo: " + equipo.getTipoEquipo() + "\n"
+                + "Especificación: " + equipo.getEspecificacionTecnica() + "\n"
+                + "Urgencia: " + equipo.getUrgencia() + "\n"
+                + "Estado actual: " + equipo.getEstado() + "\n"
+                + "------------------------------------------\n"
+                + "PRESUPUESTO ESTIMADO: " + formatoMoneda(equipo.calcularPresupuesto()) + "\n"
+                + "\nGracias por confiar en nosotros.\n"
+                + "Tu tecnología en buenas manos.";
+    }
+
+    private void btnComprobanteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnComprobanteActionPerformed
+        int fila = tblOrdenes.getSelectedRow();
+        if (fila == -1) {
+            JOptionPane.showMessageDialog(this, "Seleccione una orden en la tabla.");
+            return;
+        }
+        int filaModelo = tblOrdenes.convertRowIndexToModel(fila);
+        String codigo = modeloTabla.getValueAt(filaModelo, 0).toString();
+        EquipoReparacion equipo = gestor.buscarOrden(codigo);
+        if (equipo == null) {
+            JOptionPane.showMessageDialog(this, "No se encontró la orden.");
+            return;
+        }
+        JTextArea comprobante = new JTextArea(construirComprobante(equipo), 19, 46);
+        comprobante.setEditable(false);
+        comprobante.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        comprobante.setLineWrap(true);
+        comprobante.setWrapStyleWord(true);
+        comprobante.setCaretPosition(0);
+        JScrollPane scroll = new JScrollPane(comprobante);
+        JOptionPane.showMessageDialog(this, scroll,
+                "TF | Comprobante de servicio", JOptionPane.PLAIN_MESSAGE);
+    }//GEN-LAST:event_btnComprobanteActionPerformed
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -466,6 +545,11 @@ public class FrmTechRepair extends javax.swing.JFrame {
         btnLimpiar.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 btnLimpiarActionPerformed(evt);
+            }
+        });
+        btnComprobante.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnComprobanteActionPerformed(evt);
             }
         });
         javax.swing.GroupLayout pnlEncabezadoLayout = new javax.swing.GroupLayout(pnlEncabezado);
